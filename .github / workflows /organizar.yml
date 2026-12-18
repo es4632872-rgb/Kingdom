@@ -2,6 +2,9 @@ name: Organizar Kingdom
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -24,4 +27,3 @@ jobs:
             git commit -m "Organizar pieces/ e vendor/"
             git push
           fi
-          
