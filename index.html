@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kingdom Chess</title>
+<meta name="description" content="Kingdom Chess — jogue xadrez online, contra bots, em torneios e resolva puzzles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+<script>window.__WS_BASE__ = 'port/8000';</script>
+</head>
+<body>
+
+<!-- ============ PORTÃO DE SENHA ============ -->
+<section id="gate" class="gate" aria-label="Acesso ao reino">
+  <div class="gate-sky" aria-hidden="true"></div>
+  <form id="gate-form" class="gate-card" autocomplete="off">
+    <svg class="gate-crown" viewBox="0 0 64 48" aria-hidden="true"><path d="M6 40 L10 14 L22 28 L32 6 L42 28 L54 14 L58 40 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M6 44 H58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    <h1 class="gate-title">Kingdom Chess</h1>
+    <p class="gate-sub">Os portões do reino estão fechados. Diga a palavra secreta.</p>
+    <label class="sr-only" for="gate-pass">Senha</label>
+    <input id="gate-pass" class="gate-input" type="password" placeholder="Senha" autocomplete="off" spellcheck="false" autofocus>
+    <button class="btn btn-gold gate-btn" type="submit">Entrar no reino</button>
+    <p id="gate-msg" class="gate-msg" role="alert" aria-live="polite"></p>
+  </form>
+</section>
+
+<!-- ============ TRANSIÇÃO DE NUVENS ============ -->
+<canvas id="clouds" class="clouds" aria-hidden="true"></canvas>
+
+<!-- ============ APLICAÇÃO ============ -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <button class="brand" data-nav="home" aria-label="Início">
+      <svg viewBox="0 0 64 48" width="28" height="22" aria-hidden="true"><path d="M6 40 L10 14 L22 28 L32 6 L42 28 L54 14 L58 40 Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>
+      <span>Kingdom</span>
+    </button>
+    <nav class="nav" aria-label="Principal">
+      <button data-nav="online">Online</button>
+      <button data-nav="bots">Bots</button>
+      <button data-nav="tournaments">Torneios</button>
+      <button data-nav="puzzles">Puzzles</button>
+    </nav>
+    <div class="conn" id="conn" title="Conexão com o servidor"><span class="dot"></span><span id="conn-label">offline</span></div>
+  </header>
+
+  <main id="main">
+    <!-- HOME -->
+    <section class="view" id="view-home">
+      <div class="hero">
+        <p class="eyebrow">Bem-vindo ao reino</p>
+        <h2 class="hero-title">Escolha sua batalha</h2>
+        <p class="hero-sub">Desafie pessoas que têm a chave do reino, treine contra bots, dispute torneios ou afie sua visão com puzzles.</p>
+      </div>
+      <div class="modes">
+        <button class="mode" data-nav="online">
+          <img src="./pieces/wN.svg" alt="" width="56" height="56">
+          <h3>Jogar online</h3>
+          <p>Partida rápida ou desafie quem está no reino agora.</p>
+          <span class="mode-cta">Começar a jogar</span>
+        </button>
+        <button class="mode" data-nav="bots">
+          <img src="./pieces/bR.svg" alt="" width="56" height="56">
+          <h3>Contra bots</h3>
+          <p>Cinco adversários, do iniciante ao rei.</p>
+          <span class="mode-cta">Escolher bot</span>
+        </button>
+        <button class="mode" data-nav="tournaments">
+          <img src="./pieces/wQ.svg" alt="" width="56" height="56">
+          <h3>Torneios</h3>
+          <p>Chaves eliminatórias com pessoas ou a Copa dos Bots.</p>
+          <span class="mode-cta">Ver torneios</span>
+        </button>
+        <button class="mode mode-special" data-nav="puzzles">
+          <img src="./pieces/bK.svg" alt="" width="56" height="56">
+          <h3>Puzzles especiais</h3>
+          <p>Desafios que vão trocando e contando cada erro seu.</p>
+          <span class="mode-cta">Resolver</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ONLINE -->
+    <section class="view" id="view-online" hidden>
+      <div class="view-head">
+        <h2>Jogar online</h2>
+        <p class="muted">Jogue contra outras pessoas que entraram no reino com a senha.</p>
+      </div>
+      <div class="online-grid">
+        <div class="panel">
+          <h3 class="panel-title">Partida rápida</h3>
+          <p class="muted small">Entre na fila e seja pareado com o próximo jogador no mesmo ritmo.</p>
+          <div class="tc-grid" id="quick-grid"></div>
+          <div id="queue-status" class="queue-status" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="queue-text">Procurando adversário…</span>
+            <button class="btn btn-ghost btn-sm" id="cancel-queue">Cancelar</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-row">
+            <h3 class="panel-title">No reino agora</h3>
+            <span class="pill" id="online-count">0</span>
+          </div>
+          <ul class="player-list" id="player-list"></ul>
+          <p class="muted small">Dica: abra o site em outro aparelho (ou envie para um amigo com a senha) para jogarem juntos.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTS -->
+    <section class="view" id="view-bots" hidden>
+      <div class="view-head">
+        <h2>Contra bots</h2>
+        <p class="muted">Escolha um adversário, sua cor e o ritmo.</p>
+      </div>
+      <div class="bot-grid" id="bot-grid"></div>
+      <div class="panel bot-setup">
+        <div class="field">
+          <span class="field-label">Sua cor</span>
+          <div class="seg" id="bot-color">
+            <button data-v="w" class="on">Brancas</button>
+            <button data-v="random">Aleatória</button>
+            <button data-v="b">Pretas</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Relógio</span>
+          <div class="seg" id="bot-tc">
+            <button data-v="none" class="on">Sem relógio</button>
+            <button data-v="5+0">5 min</button>
+            <button data-v="10+0">10 min</button>
+          </div>
+        </div>
+        <button class="btn btn-gold btn-lg" id="bot-start">Jogar contra <span id="bot-chosen">—</span></button>
+      </div>
+    </section>
+
+    <!-- TORNEIOS -->
+    <section class="view" id="view-tournaments" hidden>
+      <div class="view-head">
+        <h2>Torneios</h2>
+        <p class="muted">Eliminatória simples. Em caso de empate, as pretas avançam (regra Armagedom).</p>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab on" data-ttab="people">Com pessoas</button>
+        <button role="tab" class="tab" data-ttab="cup">Copa dos Bots</button>
+      </div>
+      <div id="ttab-people">
+        <div class="online-grid">
+          <div class="panel">
+            <h3 class="panel-title">Criar torneio</h3>
+            <div class="field"><label class="field-label" for="t-name">Nome</label><input id="t-name" class="input" placeholder="Copa do Reino" maxlength="40"></div>
+            <div class="field"><span class="field-label">Vagas</span>
+              <div class="seg" id="t-size"><button data-v="4" class="on">4</button><button data-v="8">8</button><button data-v="16">16</button></div></div>
+            <div class="field"><span class="field-label">Ritmo</span>
+              <div class="seg" id="t-tc"><button data-v="1+0">1+0</button><button data-v="3+2" class="on">3+2</button><button data-v="5+0">5+0</button><button data-v="10+0">10+0</button></div></div>
+            <button class="btn btn-gold" id="t-create">Criar torneio</button>
+            <p class="muted small">O torneio começa sozinho quando lotar, ou quando o criador clicar em iniciar (mínimo 2 jogadores).</p>
+          </div>
+          <div class="panel">
+            <h3 class="panel-title">Torneios abertos</h3>
+            <ul class="t-list" id="t-list"></ul>
+          </div>
+        </div>
+        <div class="panel" id="t-detail" hidden></div>
+      </div>
+      <div id="ttab-cup" hidden>
+        <div class="panel" id="cup-panel"></div>
+      </div>
+    </section>
+
+    <!-- PUZZLES -->
+    <section class="view" id="view-puzzles" hidden>
+      <div class="play-layout">
+        <div class="board-col">
+          <div class="board-wrap"><div class="board" id="puzzle-board"></div></div>
+        </div>
+        <aside class="side-col">
+          <div class="panel puzzle-panel">
+            <p class="eyebrow">Puzzles especiais</p>
+            <h2 class="puzzle-title" id="pz-title">Carregando…</h2>
+            <p id="pz-prompt" class="pz-prompt"></p>
+            <div class="pz-stats">
+              <div class="stat stat-err"><span class="stat-n" id="pz-err">0</span><span class="stat-l">erros neste puzzle</span></div>
+              <div class="stat"><span class="stat-n" id="pz-total-err">0</span><span class="stat-l">erros no total</span></div>
+              <div class="stat"><span class="stat-n" id="pz-solved">0</span><span class="stat-l">resolvidos</span></div>
+              <div class="stat"><span class="stat-n" id="pz-streak">0</span><span class="stat-l">sequência sem erro</span></div>
+            </div>
+            <div class="field"><span class="field-label">Dificuldade</span>
+              <div class="seg" id="pz-diff"><button data-v="all" class="on">Todas</button><button data-v="easy">Fácil</button><button data-v="mid">Médio</button><button data-v="hard">Difícil</button></div></div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" id="pz-hint">Dica</button>
+              <button class="btn btn-ghost" id="pz-show">Ver solução</button>
+              <button class="btn btn-gold" id="pz-next">Próximo</button>
+            </div>
+            <div class="field"><span class="field-label">Histórico</span>
+              <ol class="pz-history" id="pz-history"></ol></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- PARTIDA -->
+    <section class="view" id="view-game" hidden>
+      <div class="play-layout">
+        <div class="board-col">
+          <div class="pbar" id="pbar-top"><span class="pname"></span><span class="pmat"></span><span class="clock"></span></div>
+          <div class="board-wrap"><div class="board" id="game-board"></div></div>
+          <div class="pbar" id="pbar-bot"><span class="pname"></span><span class="pmat"></span><span class="clock"></span></div>
+        </div>
+        <aside class="side-col">
+          <div class="panel game-panel">
+            <p class="eyebrow" id="g-mode">Partida</p>
+            <h2 class="g-status" id="g-status">Sua vez</h2>
+            <div class="draw-offer" id="g-drawoffer" hidden>
+              <span>Seu adversário ofereceu empate.</span>
+              <button class="btn btn-gold btn-sm" id="g-draw-accept">Aceitar</button>
+              <button class="btn btn-ghost btn-sm" id="g-draw-decline">Recusar</button>
+            </div>
+            <ol class="moves" id="g-moves"></ol>
+            <div class="btn-row">
+              <button class="btn btn-ghost" id="g-flip" aria-label="Girar tabuleiro">Girar</button>
+              <button class="btn btn-ghost" id="g-undo">Voltar lance</button>
+              <button class="btn btn-ghost" id="g-draw">Empate</button>
+              <button class="btn btn-ghost btn-danger" id="g-resign">Desistir</button>
+            </div>
+            <div class="btn-row" id="g-after" hidden>
+              <button class="btn btn-gold" id="g-again">Jogar de novo</button>
+              <button class="btn btn-ghost" id="g-back">Voltar</button>
+            </div>
+            <div class="chat" id="g-chat" hidden>
+              <ul class="chat-log" id="g-chat-log"></ul>
+              <form id="g-chat-form" class="chat-form"><input class="input" id="g-chat-input" placeholder="Mensagem…" maxlength="200" autocomplete="off"><button class="btn btn-ghost btn-sm">Enviar</button></form>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modais -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="btn-row" id="modal-actions"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="./app.js?v=3"></script>
+<script data-pplx-inline-edit>
+(function () {
+  if (window === window.top) return;
+
+  const allowedParentOrigins = ["https://www.perplexity.ai","https://perplexity.ai","https://testing.perplexity.ai","https://staging.perplexity.ai","https://*.preview.i.perplexity.ai","http://perplexity.localhost","http://localhost:1420","http://127.0.0.1:1420","http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"];
+  const MAX_FONT_BYTES = 500 * 1024;
+  const MAX_TOTAL_FONT_BYTES = 2 * 1024 * 1024;
+  const DEFAULT_LINE_HEIGHT = 16;
+  let scrollForwarding = false;
+  let scrollRaf = 0;
+  let trustedTopOrigin = null;
+
+  // Allow entries like "https://*.preview.i.perplexity.ai" — the wildcard
+  // matches a single DNS label (no dots), so "https://*.foo" cannot stretch
+  // across multiple labels.
+  function matchesAllowedOrigin(origin) {
+    if (!origin) return false;
+    for (const entry of allowedParentOrigins) {
+      if (!entry.includes("*")) {
+        if (entry === origin) return true;
+        continue;
+      }
+      const pattern = new RegExp(
+        "^" +
+          entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^.]+") +
+          "$",
+      );
+      if (pattern.test(origin)) return true;
+    }
+    return false;
+  }
+
+  // Trust decision: when the sender is same-origin-visible (event.origin is a
+  // real origin like https://www.perplexity.ai) we trust event.origin directly.
+  // When event.origin is "null" (opaque broker srcdoc), we fall back to the
+  // broker's stamped `parentOrigin` to identify the top window. The fallback
+  // is claim-only — we rely on the browser's native `targetOrigin` enforcement
+  // on the response path (see postToTrustedTop) to ensure replies can't be
+  // delivered to anyone but the actual top window of that claimed origin.
+  function getTrustedParentOrigin(event) {
+    const forwardedParentOrigin =
+      typeof event.data.parentOrigin === "string" ? event.data.parentOrigin : null;
+    const parentOrigin = event.origin === "null" ? forwardedParentOrigin : event.origin;
+    return matchesAllowedOrigin(parentOrigin) ? parentOrigin : null;
+  }
+
+  // All responses go to window.top with targetOrigin = the allowlisted origin.
+  // An attacker that iframes us inside their own null-origin broker can claim
+  // any parentOrigin they like, but the browser will drop the reply whenever
+  // the real top's origin doesn't match — so the screenshot never leaves.
+  function postToTrustedTop(message) {
+    if (!trustedTopOrigin) return;
+    try {
+      window.top.postMessage(message, trustedTopOrigin);
+    } catch (_error) {}
+  }
+
+  const PICK_CAPABILITIES = ["pick"];
+  const PICK_CHAIN_LENGTH = 4;
+  const PICK_MAX_TEXT_CHARS = 120;
+  const PICK_MAX_HTML_CHARS = 300;
+
+  function truncate(value, maxChars) {
+    return value.length > maxChars ? value.slice(0, maxChars - 1) + "…" : value;
+  }
+
+  function isPickableElement(element) {
+    return (
+      element instanceof Element &&
+      element !== document.documentElement &&
+      element !== document.body
+    );
+  }
+
+  function resolvePickTarget(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const element = document.elementFromPoint(x, y);
+    return isPickableElement(element) ? element.closest("svg") || element : null;
+  }
+
+  function pickLabel(element) {
+    if (element.id) return element.localName + "#" + element.id;
+    return [element.localName].concat(Array.from(element.classList).slice(0, 2)).join(".");
+  }
+
+  // Only attributes that help find the element in source. data-* values and URL
+  // query strings or fragments can carry tokens.
+  const PICK_ATTRIBUTES = new Set([
+    "id",
+    "class",
+    "name",
+    "type",
+    "role",
+    "alt",
+    "aria-label",
+    "href",
+    "src",
+  ]);
+
+  function pickAttributeValue(attribute) {
+    return attribute.name === "href" || attribute.name === "src"
+      ? attribute.value.split(/[?#]/)[0]
+      : attribute.value;
+  }
+
+  function describePickElement(element) {
+    const chain = [];
+    for (
+      let current = element;
+      isPickableElement(current) && chain.length < PICK_CHAIN_LENGTH;
+      current = current.parentElement
+    ) {
+      chain.unshift(current);
+    }
+    const attributes = Array.from(element.attributes)
+      .filter((attribute) => PICK_ATTRIBUTES.has(attribute.name))
+      .map((attribute) => ` ${attribute.name}="${pickAttributeValue(attribute).replace(/"/g, "&quot;")}"`)
+      .join("");
+    const text = (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim();
+    return {
+      chain: chain.map(pickLabel),
+      html: truncate(`<${element.localName}${attributes}>`, PICK_MAX_HTML_CHARS),
+      text: text ? truncate(text, PICK_MAX_TEXT_CHARS) : undefined,
+    };
+  }
+
+  // Hover asks once per frame, and innerText on a large section forces layout,
+  // so only the rect is re-read while the pointer stays on the same element.
+  // Clicks ask for fresh details since the page may have changed the element.
+  let lastPick = null;
+
+  function describePickTarget(element, fresh) {
+    if (fresh || lastPick?.element !== element) {
+      lastPick = { element, details: describePickElement(element) };
+    }
+    const rect = element.getBoundingClientRect();
+    return {
+      rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+      ...lastPick.details,
+    };
+  }
+
+  function inlineAll(original, clone) {
+    if (original.nodeType !== 1 || clone.nodeType !== 1) return;
+
+    try {
+      const computedStyle = getComputedStyle(original);
+      // cssText on a computed style is the serialized declaration in modern
+      // Chromium/Safari — a single read beats enumerating ~400 longhand
+      // properties. Firefox returns "" here, so we fall back on empty.
+      const serialized = computedStyle.cssText;
+      if (serialized) {
+        clone.style.cssText = serialized;
+      } else {
+        const parts = new Array(computedStyle.length);
+        for (let index = 0; index < computedStyle.length; index += 1) {
+          const property = computedStyle[index];
+          parts[index] = `${property}:${computedStyle.getPropertyValue(property)};`;
+        }
+        clone.style.cssText = parts.join("");
+      }
+    } catch (_error) {}
+
+    const originalChildren = original.children;
+    const clonedChildren = clone.children;
+    for (
+      let index = 0;
+      index < originalChildren.length && index < clonedChildren.length;
+      index += 1
+    ) {
+      inlineAll(originalChildren[index], clonedChildren[index]);
+    }
+  }
+
+  function extractFontUrl(srcValue) {
+    const matches = [
+      ...srcValue.matchAll(
+        /url\(["']?([^"')]+)["']?\)(?:\s*format\(["']?([^"')]+)["']?\))?/gi,
+      ),
+    ];
+    if (matches.length === 0) return null;
+    const woff2 = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff2"));
+    if (woff2) return woff2[1];
+    const woff = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff"));
+    if (woff) return woff[1];
+    return matches[0][1];
+  }
+
+  // Cache resolved font URL -> data URI across captures. Fonts on a page
+  // essentially never change, and a batch run emits multiple captures back to
+  // back — without this we'd refetch + re-base64 every time.
+  const fontDataUriCache = new Map();
+  const SRC_DECLARATION_RE = /src\s*:\s*[^;}]+/i;
+
+  async function fetchAsDataUri(url) {
+    if (fontDataUriCache.has(url)) return fontDataUriCache.get(url);
+    let dataUri = null;
+    try {
+      const response = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.size <= MAX_FONT_BYTES) {
+          dataUri = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () =>
+              resolve(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+    } catch (_error) {
+      dataUri = null;
+    }
+    fontDataUriCache.set(url, dataUri);
+    return dataUri;
+  }
+
+  function collectFontFaceRuleTexts() {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      let cssRules;
+      try {
+        cssRules = sheet.cssRules;
+      } catch (_error) {
+        continue;
+      }
+      if (!cssRules) continue;
+      for (const rule of cssRules) {
+        const cssText = rule.cssText || "";
+        if (cssText.startsWith("@font-face")) rules.push(cssText);
+      }
+    }
+    return rules;
+  }
+
+  async function buildInlinedFontCss() {
+    const ruleTexts = collectFontFaceRuleTexts();
+    if (ruleTexts.length === 0) return null;
+
+    const resolved = ruleTexts.map((cssText) => {
+      if (!SRC_DECLARATION_RE.test(cssText)) return null;
+      const srcMatch = cssText.match(/src\s*:\s*([^;}]+)[;}]/i);
+      if (!srcMatch) return null;
+      const url = extractFontUrl(srcMatch[1]);
+      if (!url) return null;
+      try {
+        return { cssText, url: new URL(url, document.baseURI).href };
+      } catch (_error) {
+        return null;
+      }
+    });
+
+    const dataUris = await Promise.all(
+      resolved.map((entry) => (entry ? fetchAsDataUri(entry.url) : Promise.resolve(null))),
+    );
+
+    const inlined = [];
+    let totalBytes = 0;
+    for (let index = 0; index < resolved.length; index += 1) {
+      const entry = resolved[index];
+      const dataUri = dataUris[index];
+      if (!entry || !dataUri) continue;
+      const approxBytes = dataUri.length * 0.75;
+      if (totalBytes + approxBytes > MAX_TOTAL_FONT_BYTES) break;
+      totalBytes += approxBytes;
+      inlined.push(entry.cssText.replace(SRC_DECLARATION_RE, `src: url("${dataUri}")`));
+    }
+    return inlined.length > 0 ? inlined.join("\n") : null;
+  }
+
+  function stripExternal(clone) {
+    const images = clone.querySelectorAll("img");
+    for (let index = 0; index < images.length; index += 1) {
+      const src = images[index].getAttribute("src");
+      if (src && !src.startsWith("data:")) images[index].removeAttribute("src");
+    }
+
+    const elements = clone.querySelectorAll("*");
+    for (let index = 0; index < elements.length; index += 1) {
+      const style = elements[index].style.cssText;
+      if (style && style.includes("url(")) {
+        elements[index].style.cssText = style.replace(
+          /url\(["']?(?!data:)[^)"']*["']?\)/gi,
+          "none",
+        );
+      }
+    }
+  }
+
+  function emitScroll() {
+    scrollRaf = 0;
+    if (!scrollForwarding) return;
+    postToTrustedTop({
+      type: "INLINE_EDIT_SCROLL",
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      capabilities: PICK_CAPABILITIES,
+    });
+  }
+
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (!scrollForwarding || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(emitScroll);
+    },
+    { passive: true, capture: true },
+  );
+
+  async function handleCaptureRequest(event) {
+    const requestId = event.data.requestId;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    function postResult(dataUrl) {
+      postToTrustedTop({
+        type: "INLINE_EDIT_SCREENSHOT_RESULT",
+        requestId,
+        dataUrl,
+        scrollX,
+        scrollY,
+      });
+    }
+
+    try {
+      // Wait for any pending web fonts to resolve so both inline metrics and
+      // the @font-face inlining below see the same loaded faces.
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (_error) {}
+      }
+
+      const clone = document.documentElement.cloneNode(true);
+      inlineAll(document.documentElement, clone);
+
+      const removedNodes = clone.querySelectorAll("script,link[rel=\"stylesheet\"],style");
+      for (let index = 0; index < removedNodes.length; index += 1) {
+        removedNodes[index].remove();
+      }
+
+      stripExternal(clone);
+
+      // Re-embed web fonts as data-URI @font-face rules so the SVG rasterizer
+      // can resolve them — external font URLs aren't fetched during
+      // foreignObject rendering, which would otherwise force a fallback face
+      // and change text metrics.
+      const inlinedFontCss = await buildInlinedFontCss();
+      if (inlinedFontCss) {
+        const styleEl = document.createElement("style");
+        styleEl.textContent = inlinedFontCss;
+        const head = clone.querySelector("head");
+        if (head) head.appendChild(styleEl);
+        else clone.insertBefore(styleEl, clone.firstChild);
+      }
+
+      const html = new XMLSerializer().serializeToString(clone);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+        '<foreignObject width="100%" height="100%">' +
+        `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden">` +
+        `<div style="position:relative;left:-${scrollX}px;top:-${scrollY}px">` +
+        html +
+        "</div></div></foreignObject></svg>";
+      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      const image = new Image();
+      image.onload = function () {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        postResult(canvas.toDataURL("image/png"));
+      };
+      image.onerror = function () {
+        postResult(null);
+      };
+      image.src = svgUrl;
+    } catch (_error) {
+      postResult(null);
+    }
+  }
+
+  window.addEventListener("message", function (event) {
+    if (!event.data) return;
+    // Only accept messages from the direct parent frame. Blocks sibling /
+    // unrelated-window postMessage senders that could otherwise reach us.
+    if (event.source !== window.parent) return;
+
+    const trustedParentOrigin = getTrustedParentOrigin(event);
+    if (!trustedParentOrigin) return;
+    trustedTopOrigin = trustedParentOrigin;
+
+    if (event.data.type === "INLINE_EDIT_PICK") {
+      const element = resolvePickTarget(event.data.x, event.data.y);
+      postToTrustedTop({
+        type: "INLINE_EDIT_PICK_RESULT",
+        seq: event.data.seq,
+        target: element ? describePickTarget(element, event.data.fresh === true) : null,
+      });
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_START") {
+      scrollForwarding = true;
+      emitScroll();
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_STOP") {
+      scrollForwarding = false;
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_BY") {
+      const { deltaX, deltaY, deltaMode } = event.data;
+      if (!scrollForwarding || !Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return;
+      if (deltaMode !== 0 && deltaMode !== 1 && deltaMode !== 2) return;
+      const lineHeight =
+        parseFloat(getComputedStyle(document.documentElement).lineHeight) || DEFAULT_LINE_HEIGHT;
+      const scaleX = deltaMode === 1 ? lineHeight : deltaMode === 2 ? window.innerWidth : 1;
+      const scaleY = deltaMode === 1 ? lineHeight : deltaMode === 2 ? window.innerHeight : 1;
+      // The selection overlay receives the wheel event instead of this iframe.
+      // Instant scrolling preserves trackpad deltas even on smooth-scroll sites.
+      window.scrollBy({ left: deltaX * scaleX, top: deltaY * scaleY, behavior: "instant" });
+      emitScroll();
+      return;
+    }
+
+    if (event.data.type !== "INLINE_EDIT_CAPTURE_REQUEST") return;
+
+    handleCaptureRequest(event);
+  });
+})();
+
+
+</script></body>
+</html>
